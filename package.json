@@ -1,0 +1,9 @@
+{
+  "name": "christmas-wish",
+  "version": "1.0.0",
+  "private": true,
+  "description": "粒子圣诞树 · 照片上树 · 音乐音效（鼠标交互）",
+  "scripts": {
+    "start": "node server.js"
+  }
+}

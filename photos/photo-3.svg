@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="600" viewBox="0 0 800 600">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#1a0b3d"/>
+      <stop offset="55%" stop-color="#3b1c6e"/>
+      <stop offset="100%" stop-color="#11285c"/>
+    </linearGradient>
+    <radialGradient id="moon" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#fff9e6" stop-opacity="0.9"/>
+      <stop offset="100%" stop-color="#fff9e6" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="800" height="600" fill="url(#bg)"/>
+  <circle cx="250" cy="180" r="150" fill="url(#moon)" opacity="0.28"/>
+  <path d="M290 110 A70 70 0 1 0 340 220 A56 56 0 1 1 290 110 Z" fill="#fff4cf"/>
+  <g fill="#ffffff">
+    <circle cx="120" cy="90" r="3"/><circle cx="470" cy="110" r="4"/><circle cx="600" cy="180" r="3"/>
+    <circle cx="700" cy="90" r="4"/><circle cx="160" cy="270" r="2.5"/><circle cx="520" cy="300" r="3"/>
+    <circle cx="660" cy="360" r="4"/><circle cx="90" cy="420" r="3"/><circle cx="420" cy="470" r="2.5"/>
+    <circle cx="720" cy="500" r="3"/><circle cx="560" cy="60" r="2.5"/><circle cx="360" cy="70" r="3"/>
+  </g>
+  <g fill="#ffe9a8" opacity="0.9">
+    <path d="M480 220 l6 16 16 6 -16 6 -6 16 -6 -16 -16 -6 16 -6z"/>
+    <path d="M640 260 l5 13 13 5 -13 5 -5 13 -5 -13 -13 -5 13 -5z"/>
+    <path d="M150 360 l5 13 13 5 -13 5 -5 13 -5 -13 -13 -5 13 -5z"/>
+  </g>
+  <path d="M0 520 Q200 470 380 515 T800 505 L800 600 L0 600 Z" fill="#0a1630" opacity="0.85"/>
+  <text x="400" y="562" text-anchor="middle" font-family="Georgia, 'Songti SC', serif" font-size="30" fill="#f3e6ff" letter-spacing="8" opacity="0.9">星 夜</text>
+</svg>
