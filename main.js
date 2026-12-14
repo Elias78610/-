@@ -48,6 +48,7 @@ const photoVertexShader = /* glsl */ `
     float twinkle = 0.72 + 0.28 * sin(uTime * 2.4 + aPhase * 41.0);
     float sizeMix = mix(1.85, 1.0, g);
     gl_PointSize = aSize * uPixelRatio * (21.0 / max(1.0, -mv.z)) * sizeMix * (0.8 + 0.3 * twinkle);
+    gl_PointSize = min(gl_PointSize, 12.0 * uPixelRatio);
 
     vColor = aColor;
     vAlpha = mix(0.42, 1.0, g) * (0.55 + 0.45 * twinkle);
@@ -181,15 +182,18 @@ export function createScene(canvas, callbacks = {}) {
     if (!count) return;
 
     const loader = new THREE.TextureLoader();
-    const ringRadius = 5.75;
+    // 照片环绕半径：放大到最大时视角位于圆心，照片环绕在视野四周
+    const ringRadius = count > 1 ? 10 : 9;
 
     list.forEach((meta, i) => {
       const group = new THREE.Group();
 
       // 环绕树的初始角度：让正面几张朝向镜头
       const angle = (i / count) * Math.PI * 2 + Math.PI / count + 0.18;
-      const yBase = count === 1 ? 0.4 : lerp(3.9, -2.3, i / (count - 1));
-      group.position.set(Math.sin(angle) * ringRadius, yBase, Math.cos(angle) * ringRadius);
+      const yBase = count === 1 ? 1.4 : lerp(3.4, -0.6, i / (count - 1));
+      const baseX = Math.sin(angle) * ringRadius;
+      const baseZ = Math.cos(angle) * ringRadius;
+      group.position.set(baseX, yBase, baseZ);
       group.rotation.y = angle;
 
       const glowMesh = new THREE.Mesh(
@@ -227,6 +231,8 @@ export function createScene(canvas, callbacks = {}) {
         texture: null,
         width: 1.42,
         height: 0.98,
+        baseX,
+        baseZ,
         baseY: yBase,
         phase: Math.random() * Math.PI * 2,
         hoverAmount: 0,
@@ -363,7 +369,7 @@ export function createScene(canvas, callbacks = {}) {
     const scale = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 400 : 1;
     const dy = e.deltaY * scale;
     // 向前滚动（dy < 0）：整体放大 + 粒子扩散；向后滚动（dy > 0）：整体缩小 + 粒子聚合
-    gatherTarget = THREE.MathUtils.clamp(gatherTarget + dy * 0.0013, 0, 1);
+    gatherTarget = THREE.MathUtils.clamp(gatherTarget + dy * 0.0018, 0, 1);
     zoomTarget = THREE.MathUtils.clamp(zoomTarget - dy * 0.0008, 0, 1);
   }
 
@@ -399,9 +405,13 @@ export function createScene(canvas, callbacks = {}) {
     // 散开时不额外缩放树体，保证星云呈现规整的圆形
     treeRoot.scale.setScalar(1);
 
-    // 滚轮缩放：zoomCurrent 越大，镜头越近，整体越大
+    // 滚轮缩放：zoomCurrent 越大镜头越近；放到接近最大时镜头进入照片环正中心
     zoomCurrent += (zoomTarget - zoomCurrent) * (1 - Math.exp(-dt * 3.2));
-    const targetCamZ = THREE.MathUtils.lerp(30.5, 19.5, zoomCurrent);
+    const zoomIn = THREE.MathUtils.clamp((zoomCurrent - 0.55) / 0.45, 0, 1);
+    const targetCamZ =
+      zoomCurrent <= 0.55
+        ? THREE.MathUtils.lerp(30.5, 24.45, zoomCurrent / 0.55)
+        : THREE.MathUtils.lerp(24.45, 4.5, zoomIn);
     camera.position.z += (targetCamZ - camera.position.z) * (1 - Math.exp(-dt * 3.2));
 
     // 旋转：自动缓慢旋转 + 拖动惯性
@@ -411,17 +421,22 @@ export function createScene(canvas, callbacks = {}) {
     }
     treeRoot.rotation.y = rotY;
 
-    // 相机轻微跟随鼠标视差
+    // 相机轻微跟随鼠标视差（进入照片环中心后保持居中，减少晃动）
     const px = hoverEnabled && hasPointer ? pointerNdc.x : 0;
     const py = hoverEnabled && hasPointer ? pointerNdc.y : 0;
-    const targetCamX = px * 0.45;
-    const targetCamY = 1.5 + py * 0.3;
+    const parallax = 1 - zoomIn;
+    const targetCamX = px * 0.45 * parallax;
+    const targetCamY = 1.5 + py * 0.3 * parallax;
     camera.position.x += (targetCamX - camera.position.x) * (1 - Math.exp(-dt * 2));
     camera.position.y += (targetCamY - camera.position.y) * (1 - Math.exp(-dt * 2));
-    camera.lookAt(0, 1.0, 0);
+    // 始终朝水平前方看：放大到最大时位于照片环正中心，四周照片环绕视角
+    camera.lookAt(0, camera.position.y - 0.15, camera.position.z - 10);
 
     // 照片呼吸浮动，并始终面向镜头
+    const photoRingScale = 1;
     for (const item of photos) {
+      item.group.position.x = item.baseX * photoRingScale;
+      item.group.position.z = item.baseZ * photoRingScale;
       item.group.position.y = item.baseY + Math.sin(time * 0.9 + item.phase) * 0.1;
       item.group.lookAt(camera.position);
       const hoverTarget = hoverEnabled && hoveredPhoto === item ? 1 : 0;
