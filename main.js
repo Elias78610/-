@@ -46,7 +46,7 @@ const photoVertexShader = /* glsl */ `
     gl_Position = projectionMatrix * mv;
 
     float twinkle = 0.72 + 0.28 * sin(uTime * 2.4 + aPhase * 41.0);
-    float sizeMix = mix(1.45, 1.0, g);
+    float sizeMix = mix(1.85, 1.0, g);
     gl_PointSize = aSize * uPixelRatio * (21.0 / max(1.0, -mv.z)) * sizeMix * (0.8 + 0.3 * twinkle);
 
     vColor = aColor;
@@ -84,7 +84,7 @@ export function createScene(canvas, callbacks = {}) {
 
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.1, 200);
-  camera.position.set(0, 1.5, 26.5);
+  camera.position.set(0, 1.5, 24.45);
   camera.lookAt(0, 1.0, 0);
 
   // ---------- 星空背景 ----------
@@ -225,8 +225,8 @@ export function createScene(canvas, callbacks = {}) {
         frameMesh,
         glowMesh,
         texture: null,
-        width: 1.95,
-        height: 1.36,
+        width: 1.42,
+        height: 0.98,
         baseY: yBase,
         phase: Math.random() * Math.PI * 2,
         hoverAmount: 0,
@@ -244,8 +244,8 @@ export function createScene(canvas, callbacks = {}) {
           tex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
           const img = tex.image;
           const aspect = img && img.width && img.height ? img.width / img.height : 1.5;
-          const maxW = 2.0;
-          const maxH = 1.42;
+          const maxW = 1.45;
+          const maxH = 1.02;
           let w = maxW;
           let h = w / aspect;
           if (h > maxH) {
@@ -271,7 +271,7 @@ export function createScene(canvas, callbacks = {}) {
   function applyPhotoSize(item) {
     const { width: w, height: h } = item;
     item.photoMesh.scale.set(w, h, 1);
-    item.frameMesh.scale.set(w + 0.16, h + 0.16, 1);
+    item.frameMesh.scale.set(w + 0.12, h + 0.12, 1);
     item.glowMesh.scale.set(w * 2.1, h * 2.3, 1);
   }
 
@@ -287,6 +287,8 @@ export function createScene(canvas, callbacks = {}) {
 
   let gatherTarget = 1;
   let gatherCurrent = 0;
+  let zoomTarget = 0.55;
+  let zoomCurrent = 0.55;
   let time = 0;
 
   function updatePointer(e) {
@@ -360,7 +362,9 @@ export function createScene(canvas, callbacks = {}) {
     e.preventDefault();
     const scale = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 400 : 1;
     const dy = e.deltaY * scale;
-    gatherTarget = THREE.MathUtils.clamp(gatherTarget - dy * 0.0009, 0, 1);
+    // 向前滚动（dy < 0）：整体放大 + 粒子扩散；向后滚动（dy > 0）：整体缩小 + 粒子聚合
+    gatherTarget = THREE.MathUtils.clamp(gatherTarget + dy * 0.0013, 0, 1);
+    zoomTarget = THREE.MathUtils.clamp(zoomTarget - dy * 0.0008, 0, 1);
   }
 
   canvas.addEventListener("pointerdown", onPointerDown);
@@ -392,12 +396,12 @@ export function createScene(canvas, callbacks = {}) {
     particleMat.uniforms.uGather.value = gatherCurrent;
     heartGlow.material.opacity = 0.5 * Math.max(0, gatherCurrent);
 
-    // 树在散开时略微放大舒展
-    const s = 1 + (1 - gatherCurrent) * 0.26;
-    treeRoot.scale.setScalar(s);
+    // 散开时不额外缩放树体，保证星云呈现规整的圆形
+    treeRoot.scale.setScalar(1);
 
-    // 滚轮聚拢时镜头拉近放大，散开时镜头拉远
-    const targetCamZ = THREE.MathUtils.lerp(26.5, 20.5, gatherCurrent);
+    // 滚轮缩放：zoomCurrent 越大，镜头越近，整体越大
+    zoomCurrent += (zoomTarget - zoomCurrent) * (1 - Math.exp(-dt * 3.2));
+    const targetCamZ = THREE.MathUtils.lerp(30.5, 19.5, zoomCurrent);
     camera.position.z += (targetCamZ - camera.position.z) * (1 - Math.exp(-dt * 3.2));
 
     // 旋转：自动缓慢旋转 + 拖动惯性
@@ -597,14 +601,30 @@ function buildParticleGeometry(count) {
 }
 
 function fillScatter(arr, i) {
-  // 散开位置：围绕树中心的球壳星云
-  const r = 7 + Math.random() * 8.5;
-  const theta = Math.random() * Math.PI * 2;
-  const cosPhi = 2 * Math.random() - 1;
+  // 与第一版一致的弥散星云：每个粒子朝四面八方等概率扩散出去，
+  // 半径分布在较宽的区间内，最终铺满整个画面而不是收成一个球/圆
+  const u1 = halton(i + 1, 2);
+  const u2 = halton(i + 1, 3);
+  const u3 = halton(i + 1, 5);
+  const r = 7.5 + u1 * 9; // 7.5 ~ 16.5
+  const theta = u2 * Math.PI * 2;
+  const cosPhi = 2 * u3 - 1; // 各方向等概率
   const sinPhi = Math.sqrt(1 - cosPhi * cosPhi);
   arr[i * 3] = r * sinPhi * Math.cos(theta);
-  arr[i * 3 + 1] = 0.8 + r * cosPhi * 0.72;
-  arr[i * 3 + 2] = r * sinPhi * Math.sin(theta) - 1.5;
+  arr[i * 3 + 1] = 1.0 + r * cosPhi;
+  arr[i * 3 + 2] = -1.5 + r * sinPhi * Math.sin(theta);
+}
+
+function halton(index, base) {
+  let f = 1;
+  let result = 0;
+  let n = index;
+  while (n > 0) {
+    f /= base;
+    result += f * (n % base);
+    n = Math.floor(n / base);
+  }
+  return result;
 }
 
 function makeGlowTexture() {
