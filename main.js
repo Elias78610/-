@@ -191,9 +191,14 @@ export function createScene(canvas, callbacks = {}) {
       // 环绕树的初始角度：让正面几张朝向镜头
       const angle = (i / count) * Math.PI * 2 + Math.PI / count + 0.18;
       const yBase = count === 1 ? 1.4 : lerp(3.4, -0.6, i / (count - 1));
-      const baseX = Math.sin(angle) * ringRadius;
-      const baseZ = Math.cos(angle) * ringRadius;
-      group.position.set(baseX, yBase, baseZ);
+      // 初始挂在树体表面，随放大沿径向向外扩散到环绕半径
+      const treeT = THREE.MathUtils.clamp((yBase - TREE_BASE_Y) / TREE_HEIGHT, 0, 1);
+      const treeRadius = TREE_BASE_R * Math.pow(1 - treeT, 0.9) + 0.1;
+      const dirX = Math.sin(angle);
+      const dirZ = Math.cos(angle);
+      const startRadius = treeRadius + 0.95;
+      const endRadius = ringRadius;
+      group.position.set(dirX * startRadius, yBase, dirZ * startRadius);
       group.rotation.y = angle;
 
       const glowMesh = new THREE.Mesh(
@@ -231,8 +236,10 @@ export function createScene(canvas, callbacks = {}) {
         texture: null,
         width: 1.42,
         height: 0.98,
-        baseX,
-        baseZ,
+        dirX,
+        dirZ,
+        startRadius,
+        endRadius,
         baseY: yBase,
         phase: Math.random() * Math.PI * 2,
         hoverAmount: 0,
@@ -284,17 +291,24 @@ export function createScene(canvas, callbacks = {}) {
   // ---------- 交互状态 ----------
   let rotY = 0;
   let rotVelocity = 0;
+  let pitchTarget = 0;
+  let pitchCurrent = 0;
+  let pitchVelocity = 0;
+  const PITCH_MIN = -0.48;
+  const PITCH_MAX = 0.83;
   let dragging = false;
   let pointerDown = false;
   let downX = 0;
   let downY = 0;
   let lastX = 0;
+  let lastY = 0;
   let moved = 0;
 
   let gatherTarget = 1;
   let gatherCurrent = 0;
   let zoomTarget = 0.55;
   let zoomCurrent = 0.55;
+  let distCurrent = 24.45;
   let time = 0;
 
   function updatePointer(e) {
@@ -312,7 +326,7 @@ export function createScene(canvas, callbacks = {}) {
     pointerDown = true;
     dragging = true;
     downX = lastX = e.clientX;
-    downY = e.clientY;
+    downY = lastY = e.clientY;
     moved = 0;
     canvas.classList.add("dragging");
     try {
@@ -326,10 +340,15 @@ export function createScene(canvas, callbacks = {}) {
     updatePointer(e);
     if (!dragging) return;
     const dx = e.clientX - lastX;
+    const dy = e.clientY - lastY;
     lastX = e.clientX;
+    lastY = e.clientY;
     moved = Math.max(moved, Math.hypot(e.clientX - downX, e.clientY - downY));
-    rotY += dx * 0.006;
-    rotVelocity = THREE.MathUtils.clamp(dx * 0.3, -4, 4);
+    rotY -= dx * 0.008;
+    rotVelocity = THREE.MathUtils.clamp(-dx * 0.4, -4.8, 4.8);
+    // 上下拖动：镜头绕圣诞树抬高/降低（俯仰视角跟随树）
+    pitchTarget = THREE.MathUtils.clamp(pitchTarget + dy * 0.004, PITCH_MIN, PITCH_MAX);
+    pitchVelocity = THREE.MathUtils.clamp(dy * 0.3, -3, 3);
   }
 
   function pickPhoto() {
@@ -405,38 +424,45 @@ export function createScene(canvas, callbacks = {}) {
     // 散开时不额外缩放树体，保证星云呈现规整的圆形
     treeRoot.scale.setScalar(1);
 
-    // 滚轮缩放：zoomCurrent 越大镜头越近；放到接近最大时镜头进入照片环正中心
+    // 滚轮缩放：计算相机到圣诞树中心的距离；放到接近最大时镜头靠近照片环中心
     zoomCurrent += (zoomTarget - zoomCurrent) * (1 - Math.exp(-dt * 3.2));
     const zoomIn = THREE.MathUtils.clamp((zoomCurrent - 0.55) / 0.45, 0, 1);
-    const targetCamZ =
+    const targetDist =
       zoomCurrent <= 0.55
         ? THREE.MathUtils.lerp(30.5, 24.45, zoomCurrent / 0.55)
         : THREE.MathUtils.lerp(24.45, 4.5, zoomIn);
-    camera.position.z += (targetCamZ - camera.position.z) * (1 - Math.exp(-dt * 3.2));
+    distCurrent += (targetDist - distCurrent) * (1 - Math.exp(-dt * 3.2));
 
-    // 旋转：自动缓慢旋转 + 拖动惯性
+    // 视角绕圣诞树旋转：自动缓慢环绕 + 拖动惯性
     if (!dragging) {
-      rotY += (0.1 + rotVelocity) * dt;
+      rotY += (rotVelocity - 0.1) * dt;
       rotVelocity *= Math.exp(-dt * 2.2);
+      pitchTarget = THREE.MathUtils.clamp(pitchTarget + pitchVelocity * dt, PITCH_MIN, PITCH_MAX);
+      pitchVelocity *= Math.exp(-dt * 2.2);
     }
-    treeRoot.rotation.y = rotY;
+    pitchCurrent += (pitchTarget - pitchCurrent) * (1 - Math.exp(-dt * 12));
 
-    // 相机轻微跟随鼠标视差（进入照片环中心后保持居中，减少晃动）
+    // 相机始终围绕圣诞树中心并注视树心（类似轨道视角，视角跟着圣诞树转）
+    const centerY = 1.0;
+    const elev = pitchCurrent + 0.02;
+    const cosE = Math.cos(elev);
+    const orbitR = distCurrent * cosE;
     const px = hoverEnabled && hasPointer ? pointerNdc.x : 0;
     const py = hoverEnabled && hasPointer ? pointerNdc.y : 0;
     const parallax = 1 - zoomIn;
-    const targetCamX = px * 0.45 * parallax;
-    const targetCamY = 1.5 + py * 0.3 * parallax;
-    camera.position.x += (targetCamX - camera.position.x) * (1 - Math.exp(-dt * 2));
-    camera.position.y += (targetCamY - camera.position.y) * (1 - Math.exp(-dt * 2));
-    // 始终朝水平前方看：放大到最大时位于照片环正中心，四周照片环绕视角
-    camera.lookAt(0, camera.position.y - 0.15, camera.position.z - 10);
+    camera.position.set(
+      Math.sin(rotY) * orbitR + px * 0.3 * parallax,
+      centerY + Math.sin(elev) * distCurrent + py * 0.22 * parallax,
+      Math.cos(rotY) * orbitR
+    );
+    camera.lookAt(0, centerY, 0);
 
-    // 照片呼吸浮动，并始终面向镜头
-    const photoRingScale = 1;
+    // 照片：初始挂在树上，随镜头放大沿径向扩散到环绕圈；呼吸浮动并始终面向镜头
+    const ringT = zoomIn * zoomIn * (3 - 2 * zoomIn);
     for (const item of photos) {
-      item.group.position.x = item.baseX * photoRingScale;
-      item.group.position.z = item.baseZ * photoRingScale;
+      const radius = lerp(item.startRadius, item.endRadius, ringT);
+      item.group.position.x = item.dirX * radius;
+      item.group.position.z = item.dirZ * radius;
       item.group.position.y = item.baseY + Math.sin(time * 0.9 + item.phase) * 0.1;
       item.group.lookAt(camera.position);
       const hoverTarget = hoverEnabled && hoveredPhoto === item ? 1 : 0;
