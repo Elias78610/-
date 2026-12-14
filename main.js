@@ -84,7 +84,7 @@ export function createScene(canvas, callbacks = {}) {
 
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.1, 200);
-  camera.position.set(0, 1.5, 22.5);
+  camera.position.set(0, 1.5, 26.5);
   camera.lookAt(0, 1.0, 0);
 
   // ---------- 星空背景 ----------
@@ -395,6 +395,10 @@ export function createScene(canvas, callbacks = {}) {
     // 树在散开时略微放大舒展
     const s = 1 + (1 - gatherCurrent) * 0.26;
     treeRoot.scale.setScalar(s);
+
+    // 滚轮聚拢时镜头拉近放大，散开时镜头拉远
+    const targetCamZ = THREE.MathUtils.lerp(26.5, 20.5, gatherCurrent);
+    camera.position.z += (targetCamZ - camera.position.z) * (1 - Math.exp(-dt * 3.2));
 
     // 旋转：自动缓慢旋转 + 拖动惯性
     if (!dragging) {
