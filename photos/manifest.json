@@ -1,22 +1,13 @@
 [
-  {
-    "id": "p1",
-    "src": "photos/photo-1.svg",
-    "title": "初雪"
-  },
-  {
-    "id": "p2",
-    "src": "photos/photo-2.svg",
-    "title": "暖灯"
-  },
-  {
-    "id": "p3",
-    "src": "photos/photo-3.svg",
-    "title": "星夜"
-  },
-  {
-    "id": "p4",
-    "src": "photos/photo-4.svg",
-    "title": "圣诞礼物"
-  }
+  { "id": "p1", "src": "photos/photo-1.jpg", "title": "照片 1" },
+  { "id": "p2", "src": "photos/photo-2.jpg", "title": "照片 2" },
+  { "id": "p3", "src": "photos/photo-3.jpg", "title": "照片 3" },
+  { "id": "p4", "src": "photos/photo-4.jpg", "title": "照片 4" },
+  { "id": "p5", "src": "photos/photo-5.jpg", "title": "照片 5" },
+  { "id": "p6", "src": "photos/photo-6.jpg", "title": "照片 6" },
+  { "id": "p7", "src": "photos/photo-7.jpg", "title": "照片 7" },
+  { "id": "p8", "src": "photos/photo-8.jpg", "title": "照片 8" },
+  { "id": "p9", "src": "photos/photo-9.jpg", "title": "照片 9" },
+  { "id": "p10", "src": "photos/photo-10.jpg", "title": "照片 10" },
+  { "id": "p11", "src": "photos/photo-11.jpg", "title": "照片 11" }
 ]

@@ -1,7 +1,12 @@
 [
   {
     "id": "m1",
+    "src": "music/bgm.m4a",
+    "title": "背景音乐"
+  },
+  {
+    "id": "m2",
     "src": "music/christmas-loop.wav",
-    "title": "Christmas Bells（示例音乐）"
+    "title": "示例音乐（可选）"
   }
 ]

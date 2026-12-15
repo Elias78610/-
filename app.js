@@ -32,6 +32,7 @@ const sfxVolumeVal = document.getElementById("sfx-volume-val");
 
 const modal = document.getElementById("photo-modal");
 const modalPhoto = document.getElementById("modal-photo");
+const modalVideo = document.getElementById("modal-video");
 const modalTitle = document.getElementById("modal-title");
 const blessingInput = document.getElementById("blessing-input");
 const toast = document.getElementById("toast");
@@ -75,6 +76,7 @@ async function init() {
   bundledPhotos = photoManifest.map((p, idx) => ({
     id: p.id || `photo-${idx + 1}`,
     src: p.src,
+    video: p.video || null,
     title: p.title || "",
     temp: false,
   }));
@@ -233,7 +235,9 @@ photoUpload.addEventListener("change", async () => {
   for (const file of files) {
     if (!file.type.startsWith("image/")) continue;
     try {
-      const dataUrl = await compressImageFile(file);
+      // GIF 动图保留原始数据，树上显示首帧，点击弹窗时可播放动图
+      const dataUrl =
+        file.type === "image/gif" ? await readFileAsDataURL(file) : await compressImageFile(file);
       const id = `temp-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
       const record = {
         id,
@@ -250,6 +254,15 @@ photoUpload.addEventListener("change", async () => {
   refreshPhotos();
   renderPhotoList();
 });
+
+function readFileAsDataURL(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error("read failed"));
+    reader.onload = () => resolve(String(reader.result));
+    reader.readAsDataURL(file);
+  });
+}
 
 function compressImageFile(file) {
   return new Promise((resolve, reject) => {
@@ -361,16 +374,40 @@ musicUpload.addEventListener("change", () => {
 // ============================================================
 function openPhotoModal(meta) {
   modalPhotoMeta = meta;
-  modalPhoto.src = meta.src;
-  modalPhoto.alt = meta.title || "照片";
   modalTitle.textContent = meta.title || "";
   modalTitle.style.display = meta.title ? "" : "none";
   blessingInput.value = blessings[meta.id] || "";
+  if (meta.video) {
+    // 有视频：弹窗里播放视频（mp4 / webm）
+    modalPhoto.style.display = "none";
+    modalVideo.style.display = "";
+    modalVideo.src = meta.video;
+    modalVideo.currentTime = 0;
+    const p = modalVideo.play();
+    if (p && typeof p.catch === "function") p.catch(() => {});
+  } else {
+    // 普通图片或 GIF：<img> 会自然播放 GIF 动图
+    modalVideo.pause();
+    modalVideo.removeAttribute("src");
+    modalVideo.load();
+    modalVideo.style.display = "none";
+    modalPhoto.style.display = "";
+    modalPhoto.src = meta.src;
+    modalPhoto.alt = meta.title || "照片";
+  }
   modal.classList.remove("hidden");
   document.body.classList.add("modal-open");
   sceneApi.setHoverEnabled(false);
   audio.playClick();
 }
+
+modalVideo.addEventListener("error", () => {
+  if (modal.classList.contains("hidden") || modalVideo.style.display === "none") return;
+  // 视频加载失败时退回显示封面图
+  modalVideo.style.display = "none";
+  modalPhoto.style.display = "";
+  if (modalPhotoMeta) modalPhoto.src = modalPhotoMeta.src;
+});
 
 function closePhotoModal() {
   if (modal.classList.contains("hidden")) return;
@@ -378,6 +415,11 @@ function closePhotoModal() {
     clearTimeout(blessingTimer);
     blessingTimer = null;
     saveBlessing(modalPhotoMeta.id, blessingInput.value);
+  }
+  if (modalVideo.style.display !== "none") {
+    modalVideo.pause();
+    modalVideo.removeAttribute("src");
+    modalVideo.load();
   }
   modal.classList.add("hidden");
   document.body.classList.remove("modal-open");

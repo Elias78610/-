@@ -20,7 +20,7 @@ body {
   height: 100%;
   margin: 0;
   overflow: hidden;
-  background: radial-gradient(ellipse at 50% 38%, #12294d 0%, #081426 42%, #030711 100%);
+  background: radial-gradient(ellipse at 50% 52%, #140722 0%, #07020f 42%, #000000 100%);
   color: var(--text);
   font-family: "Segoe UI", "Microsoft YaHei", "PingFang SC", system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
@@ -299,6 +299,14 @@ body.drawer-open {
   max-width: 100%;
   max-height: 46vh;
   object-fit: contain;
+}
+
+.modal-photo-wrap video {
+  display: block;
+  max-width: 100%;
+  max-height: 46vh;
+  border-radius: 12px;
+  background: #000;
 }
 
 .modal-title {
