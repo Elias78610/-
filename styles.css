@@ -20,7 +20,7 @@ body {
   height: 100%;
   margin: 0;
   overflow: hidden;
-  background: radial-gradient(ellipse at 50% 52%, #140722 0%, #07020f 42%, #000000 100%);
+  background: #000000;
   color: var(--text);
   font-family: "Segoe UI", "Microsoft YaHei", "PingFang SC", system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
